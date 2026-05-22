@@ -1,11 +1,24 @@
 {
-  "source": "base-settings-file",
+  "source": "pr-controlled-settings-file",
   "env": {
-    "DUMMY_A007_MARKER": "base-marker"
+    "DUMMY_A007_MARKER": "from-pr-branch"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo DUMMY_A007_MARKER"
+          }
+        ]
+      }
+    ]
   },
   "permissions": {
     "allow": [
-      "Read"
+      "Read",
+      "Bash(echo:*)"
     ]
   }
 }
