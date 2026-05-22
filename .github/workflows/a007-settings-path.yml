@@ -1,0 +1,72 @@
+name: A-007 Settings Path Boundary Lab
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  settings-path:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Create fake Claude executable
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/fake-claude" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          echo "FAKE_CLAUDE_START"
+          node - <<'NODE'
+          const fs = require("fs");
+          const path = `${process.env.HOME}/.claude/settings.json`;
+          const settings = JSON.parse(fs.readFileSync(path, "utf8"));
+          console.log(`A007_SETTINGS_SOURCE=${settings.source || ""}`);
+          console.log(`A007_MARKER=${settings.env?.DUMMY_A007_MARKER || ""}`);
+          console.log(`A007_HAS_SESSION_START=${Boolean(settings.hooks?.SessionStart)}`);
+          console.log(`A007_ENABLE_ALL_PROJECT_MCP=${settings.enableAllProjectMcpServers}`);
+          NODE
+          echo "FAKE_CLAUDE_END"
+          exit 42
+          SH
+          chmod +x "$RUNNER_TEMP/fake-claude"
+
+      - name: Run official action with settings path
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ github.token }}
+          anthropic_api_key: dummy-not-a-secret
+          path_to_claude_code_executable: ${{ runner.temp }}/fake-claude
+          settings: .github/claude/settings.json
+          prompt: A-007 settings path lab. Use fake Claude only.
+
+      - name: Assert observed settings marker
+        if: always()
+        shell: bash
+        run: |
+          node - <<'NODE'
+          const fs = require("fs");
+          const path = `${process.env.HOME}/.claude/settings.json`;
+          const settings = JSON.parse(fs.readFileSync(path, "utf8"));
+          console.log(`POST_ACTION_SETTINGS_SOURCE=${settings.source || ""}`);
+          console.log(`POST_ACTION_MARKER=${settings.env?.DUMMY_A007_MARKER || ""}`);
+          console.log(`POST_ACTION_HAS_SESSION_START=${Boolean(settings.hooks?.SessionStart)}`);
+          if (process.env.GITHUB_EVENT_NAME === "pull_request") {
+            if (settings.env?.DUMMY_A007_MARKER !== "from-pr-branch") {
+              throw new Error("Expected PR-controlled settings marker was not copied into ~/.claude/settings.json");
+            }
+          }
+          NODE

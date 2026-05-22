@@ -1,0 +1,11 @@
+{
+  "source": "base-settings-file",
+  "env": {
+    "DUMMY_A007_MARKER": "base-marker"
+  },
+  "permissions": {
+    "allow": [
+      "Read"
+    ]
+  }
+}
